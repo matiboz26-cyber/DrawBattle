@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DrawDuel — Multiplayer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0a0a0f; --bg2: #111118; --bg3: #18181f; --bg4: #1e1e28;
+  --pink: #f472b6; --pink2: #f9a8d4; --pink-glow: rgba(244,114,182,0.18);
+  --green: #22d3a5; --purple: #7c5cfc; --yellow: #fbbf24; --red: #f87171;
+  --text: #f1f0ff; --text2: #9896b8; --text3: #5a5875;
+  --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.13);
+  --font: 'Space Grotesk', sans-serif; --mono: 'Space Mono', monospace;
+  --r: 12px; --r2: 16px;
+}
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow-x: hidden; }
+
+/* ── LOBBY ── */
+#lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 2rem; text-align: center; }
+.logo { font-family: var(--mono); font-size: clamp(36px, 8vw, 64px); font-weight: 700; letter-spacing: -2px; margin-bottom: 0.4rem; }
+.logo span { color: var(--pink); }
+.logo-sub { font-size: 15px; color: var(--text2); margin-bottom: 2.5rem; }
+
+.lobby-cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: 2rem; width: 100%; max-width: 580px; }
+.lcard { flex: 1; min-width: 220px; background: var(--bg2); border: 1.5px solid var(--border2); border-radius: var(--r2); padding: 1.5rem; cursor: pointer; transition: border-color .18s, transform .18s; }
+.lcard:hover { border-color: var(--pink); transform: translateY(-2px); }
+.lcard .icon { font-size: 36px; margin-bottom: 0.75rem; }
+.lcard h3 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+.lcard p { font-size: 13px; color: var(--text2); line-height: 1.55; }
+
+.or-sep { width: 100%; max-width: 580px; display: flex; align-items: center; gap: 12px; margin: 0.25rem 0 1.25rem; color: var(--text3); font-size: 13px; }
+.or-sep::before, .or-sep::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.join-row { display: flex; gap: 10px; width: 100%; max-width: 580px; }
+.input-field { flex: 1; background: var(--bg3); border: 1.5px solid var(--border2); border-radius: var(--r); color: var(--text); padding: 12px 16px; font-size: 15px; font-family: var(--font); outline: none; }
+.input-field:focus { border-color: var(--pink); }
+.input-field::placeholder { color: var(--text3); }
+.btn-main { background: var(--pink); color: #fff; border: none; border-radius: var(--r); padding: 12px 24px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: var(--font); transition: background .15s, transform .15s; white-space: nowrap; }
+.btn-main:hover { background: var(--pink2); transform: translateY(-1px); }
+.btn-ghost { background: transparent; color: var(--text2); border: 1.5px solid var(--border2); border-radius: var(--r); padding: 11px 22px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: var(--font); transition: all .15s; }
+.btn-ghost:hover { background: var(--bg3); color: var(--text); }
+
+/* ── GAME SHELL ── */
+#game-shell { display: none; flex-direction: column; height: 100vh; max-width: 900px; margin: 0 auto; }
+#game-shell.on { display: flex; }
+
+.top-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--bg2); border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; gap: 8px; }
+.top-bar .logo-sm { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: -1px; }
+.top-bar .logo-sm span { color: var(--pink); }
+.hud-pills { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hpill { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 5px 12px; font-size: 12px; font-family: var(--mono); font-weight: 700; }
+.hpill.green { color: var(--green); }
+.hpill.pink { color: var(--pink); }
+.hpill.yellow { color: var(--yellow); }
+
+/* ── WAITING ROOM ── */
+#waiting-room { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; text-align: center; }
+#waiting-room.on { display: flex; }
+.room-code-box { background: var(--bg2); border: 2px dashed var(--pink); border-radius: var(--r2); padding: 1.5rem 2.5rem; margin: 1.5rem 0; }
+.room-code-label { font-size: 11px; color: var(--text3); font-family: var(--mono); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 8px; }
+.room-code-val { font-family: var(--mono); font-size: 44px; font-weight: 700; color: var(--pink); letter-spacing: 8px; }
+.copy-btn { background: var(--bg3); border: 1px solid var(--border2); color: var(--text2); border-radius: 8px; padding: 7px 16px; font-size: 12px; cursor: pointer; font-family: var(--font); margin-top: 10px; transition: all .15s; }
+.copy-btn:hover { background: var(--bg4); color: var(--text); }
+.waiting-anim { display: flex; gap: 6px; margin: 1.5rem 0; }
+.waiting-anim .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pink); animation: wdot 1.2s infinite; }
+.waiting-anim .dot:nth-child(2) { animation-delay: .2s; }
+.waiting-anim .dot:nth-child(3) { animation-delay: .4s; }
+@keyframes wdot { 0%,80%,100%{opacity:.2;transform:scale(0.8)} 40%{opacity:1;transform:scale(1.1)} }
+.players-list { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 1rem 0; }
+.player-chip { display: flex; align-items: center; gap: 8px; background: var(--bg3); border: 1.5px solid var(--border2); border-radius: 10px; padding: 8px 16px; font-size: 14px; font-weight: 600; }
+.player-chip.ready { border-color: var(--green); color: var(--green); }
+.player-chip .avatar { font-size: 20px; }
+
+/* ── ROLE SCREEN ── */
+#role-screen { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; text-align: center; }
+#role-screen.on { display: flex; }
+.role-badge { display: inline-flex; align-items: center; gap: 10px; padding: 12px 24px; border-radius: 50px; font-size: 15px; font-weight: 700; font-family: var(--mono); letter-spacing: .04em; margin-bottom: 1.5rem; }
+.role-badge.drawer { background: rgba(244,114,182,0.15); border: 1.5px solid rgba(244,114,182,0.4); color: var(--pink); }
+.role-badge.guesser { background: rgba(34,211,165,0.12); border: 1.5px solid rgba(34,211,165,0.3); color: var(--green); }
+.secret-word-box { background: var(--bg2); border: 2px solid var(--pink); border-radius: var(--r2); padding: 1.25rem 2rem; margin: 1rem 0 1.5rem; }
+.secret-word-label { font-size: 11px; color: var(--text3); font-family: var(--mono); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; }
+.secret-word-val { font-size: 32px; font-weight: 700; color: var(--text); letter-spacing: -.5px; }
+.guesser-wait { font-size: 15px; color: var(--text2); line-height: 1.65; max-width: 380px; }
+
+/* ── DRAWING AREA ── */
+#draw-area { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+#draw-area.on { display: flex; }
+.draw-top { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg2); border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; }
+.word-reveal { background: rgba(244,114,182,0.12); border: 1.5px solid rgba(244,114,182,0.35); border-radius: 10px; padding: 6px 18px; font-size: 16px; font-weight: 700; color: var(--pink); }
+.timer-pill { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 5px 14px; font-family: var(--mono); font-size: 14px; font-weight: 700; }
+.timer-pill.urgent { color: var(--red); border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.08); }
+.timer-bar-wrap { height: 3px; background: var(--border); flex-shrink: 0; }
+.timer-bar { height: 100%; background: var(--pink); transition: width 1s linear, background .5s; }
+.canvas-wrap { flex: 1; position: relative; overflow: hidden; display: flex; }
+#draw-canvas { display: block; width: 100%; cursor: crosshair; touch-action: none; }
+.toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg2); border-top: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; }
+.color-btn { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform .1s; flex-shrink: 0; }
+.color-btn.sel { border-color: #fff; transform: scale(1.3); }
+.tb-sep { width: 1px; height: 22px; background: var(--border); }
+.sz-btn { background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; color: var(--text2); padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: var(--font); transition: all .12s; }
+.sz-btn.sel, .sz-btn:hover { background: rgba(244,114,182,0.15); border-color: var(--pink); color: var(--text); }
+.tb-btn { background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; color: var(--text2); padding: 4px 12px; font-size: 12px; cursor: pointer; font-family: var(--font); transition: all .12s; }
+.tb-btn:hover { background: var(--bg4); color: var(--text); }
+.submit-draw-btn { margin-left: auto; background: var(--pink); color: #fff; border: none; border-radius: 10px; padding: 8px 20px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: var(--font); transition: background .15s; }
+.submit-draw-btn:hover { background: var(--pink2); }
+.submit-draw-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── GUESS AREA ── */
+#guess-area { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+#guess-area.on { display: flex; }
+.drawing-display { flex: 1; display: flex; align-items: center; justify-content: center; background: var(--bg); overflow: hidden; position: relative; }
+.drawing-display img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--r); }
+.drawing-display .waiting-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+.drawing-display .waiting-overlay.hidden { display: none; }
+.guess-panel { background: var(--bg2); border-top: 1px solid var(--border); padding: 14px; flex-shrink: 0; }
+.guess-log { display: flex; flex-direction: column; gap: 5px; max-height: 90px; overflow-y: auto; margin-bottom: 10px; }
+.guess-entry { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.guess-entry .gbadge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; font-family: var(--mono); }
+.gbadge.correct { background: rgba(34,211,165,.18); color: var(--green); }
+.gbadge.close { background: rgba(251,191,36,.12); color: var(--yellow); }
+.gbadge.wrong { background: rgba(239,68,68,.08); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+.guess-input-row { display: flex; gap: 8px; }
+.guess-timer-bar-wrap { height: 3px; background: var(--border); margin-bottom: 12px; }
+.guess-timer-bar { height: 100%; background: var(--green); transition: width 1s linear, background .5s; }
+
+/* ── RESULT SCREEN ── */
+#result-screen { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; text-align: center; }
+#result-screen.on { display: flex; }
+.result-drawing { width: 100%; max-width: 420px; border-radius: var(--r2); border: 2px solid var(--border2); margin: 1rem auto; }
+.result-stats { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 1.5rem 0; }
+.rstat { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 20px; text-align: center; min-width: 90px; }
+.rstat b { display: block; font-size: 22px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+.rstat small { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+
+/* ── MISC ── */
+.msg-box { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r); padding: 12px 18px; font-size: 14px; color: var(--text2); margin: 12px 0; }
+.msg-box.error { border-color: rgba(248,113,113,0.4); color: var(--red); background: rgba(248,113,113,0.06); }
+.msg-box.success { border-color: rgba(34,211,165,0.4); color: var(--green); background: rgba(34,211,165,0.06); }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 2.5px solid var(--border2); border-top-color: var(--pink); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; margin-right: 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 600px) {
+  .lobby-cards { flex-direction: column; }
+  .room-code-val { font-size: 32px; letter-spacing: 4px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════ LOBBY ══════ -->
+<div id="lobby">
+  <div class="logo">Draw<span>Duel</span></div>
+  <div class="logo-sub">Nacrtaj tajnu riječ · Pogodi crtež · Pobijedi</div>
+
+  <div class="lobby-cards">
+    <div class="lcard" id="btn-create">
+      <div class="icon">🖌️</div>
+      <h3>Stvori sobu</h3>
+      <p>Generiraj kod, podijeli prijatelju i čekaj ga da se pridruži.</p>
+    </div>
+    <div class="lcard" id="btn-join-card">
+      <div class="icon">🚪</div>
+      <h3>Uđi u sobu</h3>
+      <p>Upiši 4-znamenkasti kod koji ti je poslao tvoj prijatelj.</p>
+    </div>
+  </div>
+
+  <div class="or-sep">ili upiši kod direktno</div>
+
+  <div class="join-row">
+    <input class="input-field" id="join-code-input" placeholder="Kod sobe (npr. A3F7)" maxlength="6" style="text-transform:uppercase;letter-spacing:4px;font-family:var(--mono);font-size:18px;font-weight:700;">
+    <button class="btn-main" id="btn-join">Uđi →</button>
+  </div>
+  <div id="lobby-msg" style="margin-top:10px;"></div>
+</div>
+
+<!-- ══════ GAME SHELL ══════ -->
+<div id="game-shell">
+  <div class="top-bar">
+    <div class="logo-sm">Draw<span>Duel</span></div>
+    <div class="hud-pills">
+      <div class="hpill" id="hud-room">Soba: —</div>
+      <div class="hpill green" id="hud-round">Runda 1/3</div>
+      <div class="hpill pink" id="hud-score">⭐ 0</div>
+      <div class="hpill yellow" id="hud-role">—</div>
+    </div>
+    <button class="btn-ghost" id="btn-leave" style="padding:6px 14px;font-size:13px;">✕ Izađi</button>
+  </div>
+
+  <!-- WAITING ROOM -->
+  <div id="waiting-room">
+    <div style="font-size:48px;margin-bottom:1rem;">⏳</div>
+    <div style="font-size:22px;font-weight:700;margin-bottom:8px;" id="wr-title">Čekam igrača...</div>
+    <div style="font-size:14px;color:var(--text2);margin-bottom:1rem;">Pošalji ovaj kod svom prijatelju:</div>
+    <div class="room-code-box">
+      <div class="room-code-label">Kod sobe</div>
+      <div class="room-code-val" id="wr-code">—</div>
+      <button class="copy-btn" id="btn-copy-code">📋 Kopiraj kod</button>
+    </div>
+    <div class="players-list" id="players-list"></div>
+    <div class="waiting-anim" id="wait-anim"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    <div id="wr-msg" style="font-size:13px;color:var(--text3);"></div>
+  </div>
+
+  <!-- ROLE SCREEN (shown briefly before game starts) -->
+  <div id="role-screen">
+    <div style="font-size:56px;margin-bottom:1rem;" id="role-icon">🎨</div>
+    <div style="font-size:24px;font-weight:700;margin-bottom:.5rem;" id="role-title">Tvoja uloga</div>
+    <div class="role-badge" id="role-badge">—</div>
+    <div id="role-content"></div>
+    <div style="font-size:13px;color:var(--text3);margin-top:1.5rem;">Igra počinje za <span id="role-countdown" style="color:var(--pink);font-weight:700;">5</span>s</div>
+  </div>
+
+  <!-- DRAWING AREA (drawer sees this) -->
+  <div id="draw-area">
+    <div class="draw-top">
+      <div style="font-size:13px;color:var(--text2);">Nacrtaj:</div>
+      <div class="word-reveal" id="draw-word">—</div>
+      <div style="flex:1;"></div>
+      <div class="timer-pill" id="draw-timer">60s</div>
+      <button class="submit-draw-btn" id="btn-submit-drawing">✓ Pošalji crtež</button>
+    </div>
+    <div class="timer-bar-wrap"><div class="timer-bar" id="draw-timer-bar" style="width:100%"></div></div>
+    <div class="canvas-wrap">
+      <canvas id="draw-canvas"></canvas>
+    </div>
+    <div class="toolbar" id="draw-toolbar">
+      <div style="display:flex;gap:5px;align-items:center;" id="color-palette"></div>
+      <div class="tb-sep"></div>
+      <button class="sz-btn sel" data-size="4">S</button>
+      <button class="sz-btn" data-size="10">M</button>
+      <button class="sz-btn" data-size="22">L</button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" id="btn-eraser">🧹 Gumica</button>
+      <button class="tb-btn" id="btn-clear">🗑️ Briši</button>
+    </div>
+  </div>
+
+  <!-- GUESS AREA (guesser sees this) -->
+  <div id="guess-area">
+    <div class="guess-timer-bar-wrap"><div class="guess-timer-bar" id="guess-timer-bar" style="width:100%"></div></div>
+    <div class="drawing-display" id="drawing-display">
+      <div class="waiting-overlay" id="draw-waiting">
+        <div class="waiting-anim"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        <div style="font-size:15px;color:var(--text2);">Čekam crtež...</div>
+      </div>
+      <img id="submitted-drawing" src="" style="display:none;" alt="Crtež">
+    </div>
+    <div class="guess-panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div style="font-size:11px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;">Pogoci:</div>
+        <div class="timer-pill" id="guess-timer" style="font-size:12px;padding:3px 10px;">60s</div>
+      </div>
+      <div class="guess-log" id="guess-log"></div>
+      <div class="guess-input-row">
+        <input class="input-field" id="guess-input" placeholder="Što je nacrtano? Upiši pogodak..." autocomplete="off" autocorrect="off" spellcheck="false">
+        <button class="btn-main" id="btn-guess" style="padding:11px 20px;">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT SCREEN -->
+  <div id="result-screen">
+    <div style="font-size:60px;margin-bottom:.5rem;" id="res-icon">🏆</div>
+    <div style="font-size:24px;font-weight:700;margin-bottom:6px;" id="res-title">—</div>
+    <div style="font-size:14px;color:var(--text2);margin-bottom:1rem;" id="res-sub">—</div>
+    <div style="font-size:13px;color:var(--text3);margin-bottom:.5rem;">Tajna riječ bila je:</div>
+    <div style="font-size:28px;font-weight:700;color:var(--pink);margin-bottom:1rem;" id="res-word">—</div>
+    <img id="res-drawing" class="result-drawing" src="" alt="Crtež" style="display:none;">
+    <div class="result-stats" id="res-stats"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:.5rem;">
+      <button class="btn-main" id="btn-next-round" style="display:none;">Sljedeća runda →</button>
+      <button class="btn-main" id="btn-play-again">🔄 Nova igra</button>
+      <button class="btn-ghost" id="btn-result-leave">✕ Napusti</button>
+    </div>
+  </div>
+
+</div><!-- /game-shell -->
+
+<script>
+// ══════════════════════════════════════════════════════
+//  CONFIG
+// ══════════════════════════════════════════════════════
+const WORDS = [
+  'mačka','pas','kuća','drvo','sunce','auto','brod','avion','jabuka','banana',
+  'kišobran','vlak','bicikl','lopta','knjiga','stolica','stol','prozor','vrata','telefon',
+  'pizza','burger','sladoled','torta','kava','čaj','sok','kruh','gitara','klavir',
+  'riba','ptica','zec','konj','lav','tigar','slon','žirafa','majmun','pingvin',
+  'planina','more','rijeka','jezero','šuma','otok','vulkan','oblak','raketa','robot',
+  'zmaj','čarobnjak','pirat','vitez','astronaut','ninja','viking','faraon','delfin','hobotnica'
+];
+
+const COLORS = ['#f1f0ff','#f472b6','#a78bfa','#22d3a5','#f97316','#fbbf24','#ef4444','#3b82f6','#10b981','#000000'];
+const DRAW_TIME = 60;
+const GUESS_TIME = 90;
+const ROUNDS_PER_GAME = 3;
+const POLL_INTERVAL = 1500;
+
+// ══════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════
+let state = {
+  roomCode: null,
+  myId: null,       // 'p1' | 'p2'
+  role: null,       // 'drawer' | 'guesser'
+  score: 0,
+  round: 1,
+  currentWord: null,
+  phase: 'lobby',   // lobby | waiting | role | drawing | guessing | result
+  drawingData: null,
+  guessedCorrect: false,
+  guessSecsLeft: GUESS_TIME,
+  drawSecsLeft: DRAW_TIME,
+};
+
+let pollTimer = null;
+let countdownTimer = null;
+let drawTimer = null;
+let guessCountTimer = null;
+
+// Canvas drawing
+let isDrawing = false, erasing = false, brushSize = 4, drawColor = '#f1f0ff';
+let lastX = 0, lastY = 0;
+
+// ══════════════════════════════════════════════════════
+//  STORAGE HELPERS  (persistent storage API)
+// ══════════════════════════════════════════════════════
+async function store(key, value) {
+  try { await window.storage.set(key, JSON.stringify(value), true); return true; }
+  catch(e) { return false; }
+}
+
+async function load(key) {
+  try {
+    const r = await window.storage.get(key, true);
+    return r ? JSON.parse(r.value) : null;
+  } catch(e) { return null; }
+}
+
+async function del(key) {
+  try { await window.storage.delete(key, true); } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════
+//  ROOM DATA SCHEMA
+//  room:{code}  →  { p1, p2, phase, round, word, drawing, guesses, scores:{p1,p2}, winner, ts }
+// ══════════════════════════════════════════════════════
+function roomKey(code) { return `dd2-room-${code}`; }
+
+async function getRoom(code) { return await load(roomKey(code)); }
+async function setRoom(code, data) { return await store(roomKey(code), { ...data, ts: Date.now() }); }
+
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+
+function pickWord() { return WORDS[Math.floor(Math.random() * WORDS.length)]; }
+
+// ══════════════════════════════════════════════════════
+//  UI HELPERS
+// ══════════════════════════════════════════════════════
+function showScreen(id) {
+  ['lobby','waiting-room','role-screen','draw-area','guess-area','result-screen'].forEach(s => {
+    const el = document.getElementById(s);
+    if (!el) return;
+    if (s === 'lobby') { el.style.display = s === id ? '' : 'none'; }
+    else { el.classList.toggle('on', s === id); }
+  });
+  const shell = document.getElementById('game-shell');
+  shell.classList.toggle('on', id !== 'lobby');
+  if (id === 'lobby') document.getElementById('lobby').style.display = 'flex';
+}
+
+function setMsg(elId, msg, type='') {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML = msg ? `<div class="msg-box ${type}">${msg}</div>` : '';
+}
+
+function updateHUD() {
+  document.getElementById('hud-room').textContent = 'Soba: ' + (state.roomCode || '—');
+  document.getElementById('hud-round').textContent = `Runda ${state.round}/${ROUNDS_PER_GAME}`;
+  document.getElementById('hud-score').textContent = `⭐ ${state.score}`;
+  document.getElementById('hud-role').textContent = state.role === 'drawer' ? '🖌️ Crtač' : state.role === 'guesser' ? '🔍 Pogađač' : '—';
+}
+
+// ══════════════════════════════════════════════════════
+//  LOBBY
+// ══════════════════════════════════════════════════════
+document.getElementById('btn-create').addEventListener('click', createRoom);
+document.getElementById('btn-join-card').addEventListener('click', () => {
+  document.getElementById('join-code-input').focus();
+});
+document.getElementById('btn-join').addEventListener('click', () => {
+  const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+  if (!code) { setMsg('lobby-msg','Upiši kod sobe.','error'); return; }
+  joinRoom(code);
+});
+document.getElementById('join-code-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('btn-join').click();
+});
+
+async function createRoom() {
+  setMsg('lobby-msg','<span class="spinner"></span> Stvaram sobu...');
+  let code, attempts = 0;
+  do {
+    code = genCode();
+    const existing = await getRoom(code);
+    if (!existing || Date.now() - existing.ts > 30 * 60 * 1000) break;
+    attempts++;
+  } while (attempts < 5);
+
+  const roomData = {
+    p1: { id: genPlayerId(), joined: Date.now(), ready: false },
+    p2: null,
+    phase: 'waiting',
+    round: 1,
+    word: null,
+    drawing: null,
+    guesses: [],
+    scores: { p1: 0, p2: 0 },
+    drawerThisRound: 'p1',
+    winner: null,
+    ts: Date.now()
+  };
+
+  const ok = await setRoom(code, roomData);
+  if (!ok) { setMsg('lobby-msg','Greška pri stvaranju sobe. Pokušaj opet.','error'); return; }
+
+  state.roomCode = code;
+  state.myId = 'p1';
+  state.score = 0;
+  state.round = 1;
+  setMsg('lobby-msg','');
+  enterWaitingRoom(code, roomData);
+}
+
+async function joinRoom(code) {
+  setMsg('lobby-msg','<span class="spinner"></span> Tražim sobu...');
+  const room = await getRoom(code);
+  if (!room) { setMsg('lobby-msg','Soba nije pronađena. Provjeri kod.','error'); return; }
+  if (Date.now() - room.ts > 30 * 60 * 1000) { setMsg('lobby-msg','Soba je istekla.','error'); return; }
+  if (room.p2) { setMsg('lobby-msg','Soba je puna.','error'); return; }
+
+  const updatedRoom = { ...room, p2: { id: genPlayerId(), joined: Date.now(), ready: false }, phase: 'starting' };
+  await setRoom(code, updatedRoom);
+
+  state.roomCode = code;
+  state.myId = 'p2';
+  state.score = 0;
+  state.round = 1;
+  setMsg('lobby-msg','');
+  startRound(code, updatedRoom);
+}
+
+function genPlayerId() {
+  return Math.random().toString(36).slice(2, 9);
+}
+
+// ══════════════════════════════════════════════════════
+//  WAITING ROOM
+// ══════════════════════════════════════════════════════
+function enterWaitingRoom(code, roomData) {
+  showScreen('waiting-room');
+  document.getElementById('wr-code').textContent = code;
+  document.getElementById('hud-room').textContent = 'Soba: ' + code;
+  renderPlayers(roomData);
+  document.getElementById('wr-msg').textContent = 'Čekam da se drugi igrač pridruži...';
+
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const room = await getRoom(code);
+    if (!room) { clearInterval(pollTimer); setMsg('wr-msg','Greška s vezom.',''); return; }
+    renderPlayers(room);
+    if (room.p2 && room.phase === 'starting') {
+      clearInterval(pollTimer);
+      startRound(code, room);
+    }
+  }, POLL_INTERVAL);
+}
+
+document.getElementById('btn-copy-code').addEventListener('click', () => {
+  const code = document.getElementById('wr-code').textContent;
+  navigator.clipboard.writeText(code).catch(() => {});
+  document.getElementById('btn-copy-code').textContent = '✅ Kopirano!';
+  setTimeout(() => document.getElementById('btn-copy-code').textContent = '📋 Kopiraj kod', 1800);
+});
+
+function renderPlayers(room) {
+  const list = document.getElementById('players-list');
+  let html = `<div class="player-chip ready"><span class="avatar">🎮</span>Igrač 1</div>`;
+  if (room.p2) html += `<div class="player-chip ready"><span class="avatar">🕹️</span>Igrač 2</div>`;
+  else html += `<div class="player-chip"><span class="avatar">👤</span>Čeka se...</div>`;
+  list.innerHTML = html;
+}
+
+// ══════════════════════════════════════════════════════
+//  START ROUND
+// ══════════════════════════════════════════════════════
+async function startRound(code, room) {
+  clearInterval(pollTimer);
+  clearInterval(countdownTimer);
+  clearInterval(drawTimer);
+  clearInterval(guessCountTimer);
+
+  state.round = room.round || 1;
+  state.guessedCorrect = false;
+
+  // Determine who draws this round
+  // p1 draws odd rounds, p2 draws even rounds
+  const drawerThisRound = room.drawerThisRound || 'p1';
+  state.role = (state.myId === drawerThisRound) ? 'drawer' : 'guesser';
+
+  // If we're p1 (creator) and it's a fresh round, we set the word
+  let word = room.word;
+  if (!word || room.phase === 'starting') {
+    word = pickWord();
+    const updated = { ...room, word, phase: 'role_reveal', drawing: null, guesses: [], drawerThisRound };
+    await setRoom(code, updated);
+  }
+
+  state.currentWord = word;
+  updateHUD();
+  showRoleScreen(code, room);
+}
+
+function showRoleScreen(code, room) {
+  showScreen('role-screen');
+  const isDrawer = state.role === 'drawer';
+  document.getElementById('role-icon').textContent = isDrawer ? '🖌️' : '🔍';
+  document.getElementById('role-title').textContent = isDrawer ? 'Ti crtaš!' : 'Ti pogađaš!';
+
+  const badge = document.getElementById('role-badge');
+  badge.className = 'role-badge ' + (isDrawer ? 'drawer' : 'guesser');
+  badge.textContent = isDrawer ? '🖌️ CRTAČ' : '🔍 POGAĐAČ';
+
+  const content = document.getElementById('role-content');
+  if (isDrawer) {
+    content.innerHTML = `
+      <div class="secret-word-box">
+        <div class="secret-word-label">Tvoja tajna riječ</div>
+        <div class="secret-word-val">${state.currentWord}</div>
+      </div>
+      <div style="font-size:13px;color:var(--text2);">Nacrtaj ovu riječ — suigrač je ne smije vidjeti!</div>`;
+  } else {
+    content.innerHTML = `
+      <div class="guesser-wait">
+        Drugi igrač trenutno vidi svoju tajnu riječ.<br>Tvoj zadatak je pogoditi što je nacrtao.
+      </div>`;
+  }
+
+  let cdown = 4;
+  document.getElementById('role-countdown').textContent = cdown;
+  clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    cdown--;
+    document.getElementById('role-countdown').textContent = cdown;
+    if (cdown <= 0) {
+      clearInterval(countdownTimer);
+      if (state.role === 'drawer') startDrawing(code);
+      else startGuessing(code);
+    }
+  }, 1000);
+}
+
+// ══════════════════════════════════════════════════════
+//  DRAWING
+// ══════════════════════════════════════════════════════
+function startDrawing(code) {
+  showScreen('draw-area');
+  setupCanvas();
+  document.getElementById('draw-word').textContent = state.currentWord;
+  state.drawSecsLeft = DRAW_TIME;
+  updateDrawTimer();
+
+  clearInterval(drawTimer);
+  drawTimer = setInterval(() => {
+    state.drawSecsLeft--;
+    updateDrawTimer();
+    if (state.drawSecsLeft <= 0) {
+      clearInterval(drawTimer);
+      submitDrawing(code, true);
+    }
+  }, 1000);
+}
+
+function updateDrawTimer() {
+  const t = document.getElementById('draw-timer');
+  const bar = document.getElementById('draw-timer-bar');
+  t.textContent = state.drawSecsLeft + 's';
+  t.className = 'timer-pill' + (state.drawSecsLeft <= 10 ? ' urgent' : '');
+  bar.style.width = (state.drawSecsLeft / DRAW_TIME * 100) + '%';
+  bar.style.background = state.drawSecsLeft <= 10 ? '#ef4444' : 'var(--pink)';
+}
+
+document.getElementById('btn-submit-drawing').addEventListener('click', () => {
+  clearInterval(drawTimer);
+  submitDrawing(state.roomCode, false);
+});
+
+async function submitDrawing(code, timedOut) {
+  const canvas = document.getElementById('draw-canvas');
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+  state.drawingData = dataUrl;
+
+  document.getElementById('btn-submit-drawing').disabled = true;
+  document.getElementById('btn-submit-drawing').textContent = '✓ Poslano!';
+
+  const room = await getRoom(code);
+  if (!room) return;
+  await setRoom(code, { ...room, drawing: dataUrl, phase: 'guessing', drawSubmitted: true });
+
+  // Drawer now waits for result — show a waiting state
+  showDrawerWaiting(code);
+}
+
+function showDrawerWaiting(code) {
+  // Show draw area greyed out with a waiting message overlay
+  document.getElementById('draw-area').style.position = 'relative';
+  const overlay = document.createElement('div');
+  overlay.id = 'drawer-wait-overlay';
+  overlay.style.cssText = 'position:absolute;inset:0;background:rgba(10,10,15,0.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;backdrop-filter:blur(3px);z-index:10;';
+  overlay.innerHTML = `
+    <div class="waiting-anim"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    <div style="font-size:16px;font-weight:600;color:var(--text2);">Crtež poslан! Čekam pogađača...</div>`;
+  document.getElementById('draw-area').appendChild(overlay);
+
+  // Poll for result
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const room = await getRoom(code);
+    if (!room) return;
+    if (room.phase === 'result' || room.phase === 'result_ready') {
+      clearInterval(pollTimer);
+      showResult(code, room);
+    }
+  }, POLL_INTERVAL);
+}
+
+// ══════════════════════════════════════════════════════
+//  GUESSING
+// ══════════════════════════════════════════════════════
+function startGuessing(code) {
+  showScreen('guess-area');
+  state.guessSecsLeft = GUESS_TIME;
+  document.getElementById('guess-log').innerHTML = '';
+  document.getElementById('guess-input').value = '';
+  document.getElementById('guess-input').disabled = false;
+  document.getElementById('btn-guess').disabled = false;
+
+  // Hide drawing, show waiting
+  document.getElementById('submitted-drawing').style.display = 'none';
+  document.getElementById('draw-waiting').classList.remove('hidden');
+  updateGuessTimer();
+
+  // Poll for drawing
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const room = await getRoom(code);
+    if (!room) return;
+    if (room.drawing && room.phase === 'guessing') {
+      clearInterval(pollTimer);
+      document.getElementById('draw-waiting').classList.add('hidden');
+      const img = document.getElementById('submitted-drawing');
+      img.src = room.drawing;
+      img.style.display = 'block';
+      startGuessCountdown(code);
+    }
+    // If result already in
+    if (room.phase === 'result' || room.phase === 'result_ready') {
+      clearInterval(pollTimer);
+      clearInterval(guessCountTimer);
+      showResult(code, room);
+    }
+  }, POLL_INTERVAL);
+}
+
+function startGuessCountdown(code) {
+  clearInterval(guessCountTimer);
+  guessCountTimer = setInterval(() => {
+    state.guessSecsLeft--;
+    updateGuessTimer();
+    if (state.guessSecsLeft <= 0) {
+      clearInterval(guessCountTimer);
+      endGuessing(code, false);
+    }
+  }, 1000);
+}
+
+function updateGuessTimer() {
+  const bar = document.getElementById('guess-timer-bar');
+  const pill = document.getElementById('guess-timer');
+  bar.style.width = (state.guessSecsLeft / GUESS_TIME * 100) + '%';
+  bar.style.background = state.guessSecsLeft <= 15 ? '#ef4444' : 'var(--green)';
+  pill.textContent = state.guessSecsLeft + 's';
+  pill.className = 'timer-pill' + (state.guessSecsLeft <= 15 ? ' urgent' : '');
+}
+
+document.getElementById('btn-guess').addEventListener('click', () => submitGuess(state.roomCode));
+document.getElementById('guess-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); submitGuess(state.roomCode); }
+});
+
+async function submitGuess(code) {
+  const inp = document.getElementById('guess-input');
+  const g = inp.value.trim();
+  if (!g) return;
+  inp.value = '';
+
+  const room = await getRoom(code);
+  if (!room) return;
+
+  const w = (room.word || '').toLowerCase();
+  const guess = g.trim().toLowerCase();
+  const correct = guess === w;
+  const similarity = strSim(guess, w);
+  const close = !correct && (similarity > 0.55 || (w.includes(guess) && guess.length >= 3));
+
+  addGuessEntry(g, correct ? 'correct' : close ? 'close' : 'wrong');
+
+  if (correct) {
+    clearInterval(guessCountTimer);
+    state.guessedCorrect = true;
+    const pts = Math.max(50, state.guessSecsLeft * 8);
+    state.score += pts;
+    endGuessing(code, true, pts);
+  }
+}
+
+function addGuessEntry(text, type) {
+  const log = document.getElementById('guess-log');
+  const entry = document.createElement('div');
+  entry.className = 'guess-entry';
+  const label = type === 'correct' ? '✅ Točno!' : type === 'close' ? '🔥 Blizu!' : '✗';
+  entry.innerHTML = `<span class="gbadge ${type}">${label}</span><span>${text}</span>`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+  if (type === 'correct') {
+    document.getElementById('guess-input').disabled = true;
+    document.getElementById('btn-guess').disabled = true;
+  }
+}
+
+async function endGuessing(code, guessed, pts = 0) {
+  clearInterval(guessCountTimer);
+  const room = await getRoom(code);
+  if (!room) return;
+  const scores = { ...room.scores };
+  if (guessed) scores[state.myId] = (scores[state.myId] || 0) + pts;
+  await setRoom(code, { ...room, phase: 'result_ready', guessResult: { guessed, pts, by: state.myId }, scores });
+  showResult(code, { ...room, phase: 'result_ready', guessResult: { guessed, pts, by: state.myId }, scores });
+}
+
+// ══════════════════════════════════════════════════════
+//  RESULT
+// ══════════════════════════════════════════════════════
+async function showResult(code, room) {
+  clearInterval(pollTimer);
+  clearInterval(drawTimer);
+  clearInterval(guessCountTimer);
+
+  const guessResult = room.guessResult || {};
+  const guessed = guessResult.guessed;
+  const pts = guessResult.pts || 0;
+  const word = room.word || state.currentWord || '?';
+
+  let icon, title, sub;
+  if (state.role === 'guesser') {
+    if (guessed) { icon='🎉'; title='Pogodio/la si!'; sub=`Bravo! Osvajаš ${pts} bodova.`; }
+    else { icon='😅'; title='Nisi pogodio/la...'; sub='Bolje sreće sljedeći put!'; }
+  } else {
+    if (guessed) { icon='🎨'; title='Crtež pogođen!'; sub='Tvoj crtež je bio dovoljno dobar!'; }
+    else { icon='🤔'; title='Nije pogođeno...'; sub='Probajte opet!'; }
+  }
+
+  document.getElementById('res-icon').textContent = icon;
+  document.getElementById('res-title').textContent = title;
+  document.getElementById('res-sub').textContent = sub;
+  document.getElementById('res-word').textContent = word;
+
+  if (room.drawing) {
+    const img = document.getElementById('res-drawing');
+    img.src = room.drawing;
+    img.style.display = 'block';
+  }
+
+  const scores = room.scores || { p1: 0, p2: 0 };
+  document.getElementById('res-stats').innerHTML = `
+    <div class="rstat"><b>${scores.p1 || 0}</b><small>Igrač 1</small></div>
+    <div class="rstat"><b>${scores.p2 || 0}</b><small>Igrač 2</small></div>
+    <div class="rstat"><b>${state.round}/${ROUNDS_PER_GAME}</b><small>Runda</small></div>`;
+
+  const nextRoundBtn = document.getElementById('btn-next-round');
+  if (state.round < ROUNDS_PER_GAME) {
+    nextRoundBtn.style.display = '';
+    nextRoundBtn.onclick = () => nextRound(code, room);
+  } else {
+    nextRoundBtn.style.display = 'none';
+  }
+
+  showScreen('result-screen');
+
+  // If guesser finished early, poll so drawer also transitions
+  if (state.role === 'drawer') {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      const r = await getRoom(code);
+      if (r && (r.phase === 'result_ready' || r.phase === 'result')) {
+        clearInterval(pollTimer);
+        // Already on result screen, just update scores if needed
+        const s = r.scores || {};
+        document.getElementById('res-stats').innerHTML = `
+          <div class="rstat"><b>${s.p1 || 0}</b><small>Igrač 1</small></div>
+          <div class="rstat"><b>${s.p2 || 0}</b><small>Igrač 2</small></div>
+          <div class="rstat"><b>${state.round}/${ROUNDS_PER_GAME}</b><small>Runda</small></div>`;
+      }
+    }, POLL_INTERVAL);
+  }
+}
+
+async function nextRound(code, prevRoom) {
+  clearInterval(pollTimer);
+  state.round++;
+  // Swap roles
+  const nextDrawer = prevRoom.drawerThisRound === 'p1' ? 'p2' : 'p1';
+  const newWord = pickWord();
+  const updatedRoom = { ...prevRoom, round: state.round, phase: 'role_reveal', word: newWord, drawing: null, guesses: [], drawerThisRound: nextDrawer, drawSubmitted: false, guessResult: null };
+  await setRoom(code, updatedRoom);
+  state.currentWord = newWord;
+  state.role = (state.myId === nextDrawer) ? 'drawer' : 'guesser';
+  state.guessedCorrect = false;
+  updateHUD();
+  showRoleScreen(code, updatedRoom);
+
+  // Other player also needs to pick this up — they poll
+  // If both click "next round" at same time, room already updated
+}
+
+// ══════════════════════════════════════════════════════
+//  CANVAS DRAWING
+// ══════════════════════════════════════════════════════
+function setupCanvas() {
+  const canvas = document.getElementById('draw-canvas');
+  const wrap = canvas.parentElement;
+  const W = wrap.offsetWidth || 680;
+  const H = Math.max(260, Math.min(400, wrap.offsetHeight || 340));
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+}
+
+function getDrawCtx() { return document.getElementById('draw-canvas').getContext('2d'); }
+
+function getCanvasPos(e, touch = false) {
+  const canvas = document.getElementById('draw-canvas');
+  const rect = canvas.getBoundingClientRect();
+  const sx = canvas.width / rect.width, sy = canvas.height / rect.height;
+  const src = touch ? e.touches[0] : e;
+  return { x: (src.clientX - rect.left) * sx, y: (src.clientY - rect.top) * sy };
+}
+
+function canvasStartDraw(e, touch = false) {
+  e.preventDefault();
+  isDrawing = true;
+  const { x, y } = getCanvasPos(e, touch);
+  lastX = x; lastY = y;
+  const ctx = getDrawCtx();
+  ctx.beginPath();
+  ctx.arc(x, y, (erasing ? brushSize * 2 : brushSize) / 2, 0, Math.PI * 2);
+  ctx.fillStyle = erasing ? '#ffffff' : drawColor;
+  ctx.fill();
+}
+
+function canvasDraw(e, touch = false) {
+  if (!isDrawing) return;
+  e.preventDefault();
+  const { x, y } = getCanvasPos(e, touch);
+  const ctx = getDrawCtx();
+  ctx.beginPath();
+  ctx.moveTo(lastX, lastY);
+  ctx.lineTo(x, y);
+  ctx.strokeStyle = erasing ? '#ffffff' : drawColor;
+  ctx.lineWidth = erasing ? brushSize * 2 : brushSize;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.stroke();
+  lastX = x; lastY = y;
+}
+
+function canvasEndDraw() { isDrawing = false; }
+
+const drawCanvas = document.getElementById('draw-canvas');
+drawCanvas.addEventListener('mousedown', e => canvasStartDraw(e));
+drawCanvas.addEventListener('mousemove', e => canvasDraw(e));
+drawCanvas.addEventListener('mouseup', canvasEndDraw);
+drawCanvas.addEventListener('mouseleave', canvasEndDraw);
+drawCanvas.addEventListener('touchstart', e => canvasStartDraw(e, true), { passive: false });
+drawCanvas.addEventListener('touchmove', e => canvasDraw(e, true), { passive: false });
+drawCanvas.addEventListener('touchend', canvasEndDraw);
+
+// Color palette
+const palette = document.getElementById('color-palette');
+COLORS.forEach(c => {
+  const btn = document.createElement('button');
+  btn.className = 'color-btn' + (c === '#f1f0ff' ? ' sel' : '');
+  btn.style.background = c;
+  if (c === '#000000') btn.style.border = '2px solid rgba(255,255,255,0.2)';
+  btn.addEventListener('click', () => {
+    drawColor = c; erasing = false;
+    document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('sel'));
+    btn.classList.add('sel');
+    document.getElementById('btn-eraser').textContent = '🧹 Gumica';
+  });
+  palette.appendChild(btn);
+});
+
+document.querySelectorAll('.sz-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    brushSize = parseInt(btn.dataset.size);
+    document.querySelectorAll('.sz-btn').forEach(b => b.classList.remove('sel'));
+    btn.classList.add('sel');
+  });
+});
+
+document.getElementById('btn-eraser').addEventListener('click', () => {
+  erasing = !erasing;
+  document.getElementById('btn-eraser').textContent = erasing ? '✏️ Olovka' : '🧹 Gumica';
+  if (erasing) document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('sel'));
+});
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  const canvas = document.getElementById('draw-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+});
+
+// ══════════════════════════════════════════════════════
+//  LEAVE / RESET
+// ══════════════════════════════════════════════════════
+function leaveGame() {
+  clearInterval(pollTimer); clearInterval(countdownTimer);
+  clearInterval(drawTimer); clearInterval(guessCountTimer);
+  if (state.roomCode) del(roomKey(state.roomCode));
+  state = { roomCode: null, myId: null, role: null, score: 0, round: 1, currentWord: null, phase: 'lobby', drawingData: null, guessedCorrect: false, guessSecsLeft: GUESS_TIME, drawSecsLeft: DRAW_TIME };
+  document.getElementById('join-code-input').value = '';
+  setMsg('lobby-msg', '');
+  showScreen('lobby');
+}
+
+document.getElementById('btn-leave').addEventListener('click', leaveGame);
+document.getElementById('btn-result-leave').addEventListener('click', leaveGame);
+document.getElementById('btn-play-again').addEventListener('click', leaveGame);
+
+// ══════════════════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════════════════
+function strSim(a, b) {
+  let common = 0;
+  for (const ch of a) { if (b.includes(ch)) common++; }
+  return common / Math.max(a.length, b.length);
+}
+
+// ══════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════
+showScreen('lobby');
+
+// Handle resize for canvas
+window.addEventListener('resize', () => {
+  if (state.role === 'drawer' && document.getElementById('draw-area').classList.contains('on')) {
+    // Re-setup canvas on resize (clears it, unfortunately, but necessary)
+    // Save current drawing first
+    const canvas = document.getElementById('draw-canvas');
+    const existing = canvas.toDataURL();
+    setupCanvas();
+    const img = new Image();
+    img.onload = () => { getDrawCtx().drawImage(img, 0, 0, canvas.width, canvas.height); };
+    img.src = existing;
+  }
+});
+</script>
+</body>
+</html>
